@@ -1,0 +1,521 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_date": "2026-12-03T12:00:00.000Z",
+  "__export_source": "insomnia.desktop.app:v9.3.0",
+  "resources": [
+    {
+      "_id": "wrk_educonnect",
+      "_type": "workspace",
+      "name": "EduConnect API",
+      "description": "Collection para avaliação prática de Banco de Dados I. Rodar em banco limpo, na ordem das pastas (1 → 4)."
+    },
+    {
+      "_id": "env_base",
+      "_type": "environment",
+      "parentId": "wrk_educonnect",
+      "name": "Base Environment",
+      "data": {
+        "base_url": "http://localhost:8000",
+        "participante_id": 1,
+        "participante2_id": 2,
+        "evento_id": 1,
+        "evento_rascunho_id": 2,
+        "evento_lotado_id": 3,
+        "inscricao_id": 1
+      }
+    },
+    {
+      "_id": "fld_fluxo",
+      "_type": "request_group",
+      "parentId": "wrk_educonnect",
+      "name": "1. Fluxo Principal",
+      "description": "Caminho feliz. Rodar em ordem, em banco limpo.",
+      "metaSortKey": -4000
+    },
+    {
+      "_id": "req_1_participante",
+      "_type": "request",
+      "parentId": "fld_fluxo",
+      "name": "1.1 Cadastrar Participante",
+      "method": "POST",
+      "url": "{{ _.base_url }}/participantes",
+      "description": "Esperado: 201. Cria o participante id 1 (CPF válido de teste).",
+      "metaSortKey": -3900,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Carlos Andrade\",\n  \"email\": \"carlos.andrade@email.com\",\n  \"cpf\": \"52998224725\"\n}"
+      }
+    },
+    {
+      "_id": "req_1_evento",
+      "_type": "request",
+      "parentId": "fld_fluxo",
+      "name": "1.2 Cadastrar Evento",
+      "method": "POST",
+      "url": "{{ _.base_url }}/eventos",
+      "description": "Esperado: 201. Cria o evento id 1 (ainda não aberto).",
+      "metaSortKey": -3800,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"titulo\": \"Simpósio de Engenharia de Software\",\n  \"descricao\": \"Evento sobre arquitetura e desenvolvimento web moderno.\",\n  \"data_inicio\": \"2027-05-10 09:00:00\",\n  \"data_fim\": \"2027-05-10 17:00:00\",\n  \"capacidade_maxima\": 50\n}"
+      }
+    },
+    {
+      "_id": "req_1_abrir",
+      "_type": "request",
+      "parentId": "fld_fluxo",
+      "name": "1.3 Abrir Evento",
+      "method": "PATCH",
+      "url": "{{ _.base_url }}/eventos/{{ _.evento_id }}/abrir",
+      "description": "Esperado: 200. Muda o status do evento 1 para aberto.",
+      "metaSortKey": -3700
+    },
+    {
+      "_id": "req_1_disponiveis",
+      "_type": "request",
+      "parentId": "fld_fluxo",
+      "name": "1.4 Consultar Eventos Disponíveis",
+      "method": "GET",
+      "url": "{{ _.base_url }}/eventos/disponiveis",
+      "description": "Esperado: 200. Deve listar o evento 1 (aberto e com vagas).",
+      "metaSortKey": -3600
+    },
+    {
+      "_id": "req_1_inscricao",
+      "_type": "request",
+      "parentId": "fld_fluxo",
+      "name": "1.5 Realizar Inscrição",
+      "method": "POST",
+      "url": "{{ _.base_url }}/inscricoes",
+      "description": "Esperado: 201. Cria a inscrição id 1.",
+      "metaSortKey": -3500,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"participante_id\": \"{{ _.participante_id }}\",\n  \"evento_id\": \"{{ _.evento_id }}\"\n}"
+      }
+    },
+    {
+      "_id": "req_1_insc_part",
+      "_type": "request",
+      "parentId": "fld_fluxo",
+      "name": "1.6 Consultar Inscrições do Participante",
+      "method": "GET",
+      "url": "{{ _.base_url }}/participantes/{{ _.participante_id }}/inscricoes",
+      "description": "Esperado: 200. Lista a inscrição do participante 1.",
+      "metaSortKey": -3400
+    },
+    {
+      "_id": "req_1_part_evento",
+      "_type": "request",
+      "parentId": "fld_fluxo",
+      "name": "1.7 Listar Participantes do Evento",
+      "method": "GET",
+      "url": "{{ _.base_url }}/eventos/{{ _.evento_id }}/participantes",
+      "description": "Esperado: 200. Lista o Carlos como inscrito no evento 1.",
+      "metaSortKey": -3300
+    },
+    {
+      "_id": "fld_erros",
+      "_type": "request_group",
+      "parentId": "wrk_educonnect",
+      "name": "2. Cenários de Erro (regras do banco)",
+      "description": "Rodar depois da pasta 1. Cada request deve ser REJEITADO pela API (4xx), nunca 500.",
+      "metaSortKey": -3000
+    },
+    {
+      "_id": "req_e_cpf_dup",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.1 CPF duplicado",
+      "method": "POST",
+      "url": "{{ _.base_url }}/participantes",
+      "description": "Esperado: 409/422. Viola UNIQUE do CPF.",
+      "metaSortKey": -2900,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Outra Pessoa\",\n  \"email\": \"outro.email@email.com\",\n  \"cpf\": \"52998224725\"\n}"
+      }
+    },
+    {
+      "_id": "req_e_email_dup",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.2 E-mail duplicado",
+      "method": "POST",
+      "url": "{{ _.base_url }}/participantes",
+      "description": "Esperado: 409/422. Viola UNIQUE do e-mail.",
+      "metaSortKey": -2800,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Outra Pessoa\",\n  \"email\": \"carlos.andrade@email.com\",\n  \"cpf\": \"11144477735\"\n}"
+      }
+    },
+    {
+      "_id": "req_e_datas",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.3 Evento com data_fim anterior a data_inicio",
+      "method": "POST",
+      "url": "{{ _.base_url }}/eventos",
+      "description": "Esperado: 400/422. Viola CHECK (data_fim > data_inicio).",
+      "metaSortKey": -2700,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"titulo\": \"Evento Inválido\",\n  \"descricao\": \"Datas invertidas.\",\n  \"data_inicio\": \"2027-06-10 17:00:00\",\n  \"data_fim\": \"2027-06-10 09:00:00\",\n  \"capacidade_maxima\": 20\n}"
+      }
+    },
+    {
+      "_id": "req_e_cap",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.4 Evento com capacidade inválida (0)",
+      "method": "POST",
+      "url": "{{ _.base_url }}/eventos",
+      "description": "Esperado: 400/422. Viola CHECK (capacidade_maxima > 0).",
+      "metaSortKey": -2600,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"titulo\": \"Evento Sem Vagas\",\n  \"descricao\": \"Capacidade zero.\",\n  \"data_inicio\": \"2027-06-10 09:00:00\",\n  \"data_fim\": \"2027-06-10 17:00:00\",\n  \"capacidade_maxima\": 0\n}"
+      }
+    },
+    {
+      "_id": "req_e_insc_dup",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.5 Inscrição duplicada",
+      "method": "POST",
+      "url": "{{ _.base_url }}/inscricoes",
+      "description": "Esperado: 409/422. Mesmo participante no mesmo evento (UNIQUE composto).",
+      "metaSortKey": -2500,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"participante_id\": \"{{ _.participante_id }}\",\n  \"evento_id\": \"{{ _.evento_id }}\"\n}"
+      }
+    },
+    {
+      "_id": "req_e_part_inexist",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.6 Inscrição com participante inexistente",
+      "method": "POST",
+      "url": "{{ _.base_url }}/inscricoes",
+      "description": "Esperado: 404/422. Viola FK de participante.",
+      "metaSortKey": -2400,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"participante_id\": 9999,\n  \"evento_id\": \"{{ _.evento_id }}\"\n}"
+      }
+    },
+    {
+      "_id": "req_e_evt_inexist",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.7 Inscrição em evento inexistente",
+      "method": "POST",
+      "url": "{{ _.base_url }}/inscricoes",
+      "description": "Esperado: 404/422. Viola FK de evento.",
+      "metaSortKey": -2300,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"participante_id\": \"{{ _.participante_id }}\",\n  \"evento_id\": 9999\n}"
+      }
+    },
+    {
+      "_id": "req_e_setup_rascunho",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.8a [Preparação] Criar evento sem abrir",
+      "method": "POST",
+      "url": "{{ _.base_url }}/eventos",
+      "description": "Esperado: 201. Cria o evento id 2 (fica fechado/rascunho).",
+      "metaSortKey": -2200,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"titulo\": \"Workshop em Rascunho\",\n  \"descricao\": \"Evento que nunca será aberto.\",\n  \"data_inicio\": \"2027-07-01 09:00:00\",\n  \"data_fim\": \"2027-07-01 12:00:00\",\n  \"capacidade_maxima\": 30\n}"
+      }
+    },
+    {
+      "_id": "req_e_insc_fechado",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.8b Inscrição em evento não aberto",
+      "method": "POST",
+      "url": "{{ _.base_url }}/inscricoes",
+      "description": "Esperado: 400/409/422. Evento não está aberto.",
+      "metaSortKey": -2100,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"participante_id\": \"{{ _.participante_id }}\",\n  \"evento_id\": \"{{ _.evento_rascunho_id }}\"\n}"
+      }
+    },
+    {
+      "_id": "req_e_setup_lotado",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.9a [Preparação] Criar evento com 1 vaga",
+      "method": "POST",
+      "url": "{{ _.base_url }}/eventos",
+      "description": "Esperado: 201. Cria o evento id 3.",
+      "metaSortKey": -2000,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"titulo\": \"Mini Workshop (1 vaga)\",\n  \"descricao\": \"Evento para testar lotação.\",\n  \"data_inicio\": \"2027-08-01 09:00:00\",\n  \"data_fim\": \"2027-08-01 12:00:00\",\n  \"capacidade_maxima\": 1\n}"
+      }
+    },
+    {
+      "_id": "req_e_setup_abrir_lotado",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.9b [Preparação] Abrir evento de 1 vaga",
+      "method": "PATCH",
+      "url": "{{ _.base_url }}/eventos/{{ _.evento_lotado_id }}/abrir",
+      "description": "Esperado: 200.",
+      "metaSortKey": -1900
+    },
+    {
+      "_id": "req_e_setup_part2",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.9c [Preparação] Cadastrar segundo participante",
+      "method": "POST",
+      "url": "{{ _.base_url }}/participantes",
+      "description": "Esperado: 201. Cria o participante id 2.",
+      "metaSortKey": -1800,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"nome\": \"Marina Souza\",\n  \"email\": \"marina.souza@email.com\",\n  \"cpf\": \"11144477735\"\n}"
+      }
+    },
+    {
+      "_id": "req_e_setup_ocupa",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.9d [Preparação] Ocupar a única vaga",
+      "method": "POST",
+      "url": "{{ _.base_url }}/inscricoes",
+      "description": "Esperado: 201. Evento 3 fica lotado.",
+      "metaSortKey": -1700,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"participante_id\": \"{{ _.participante_id }}\",\n  \"evento_id\": \"{{ _.evento_lotado_id }}\"\n}"
+      }
+    },
+    {
+      "_id": "req_e_lotado",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.9e Inscrição em evento lotado",
+      "method": "POST",
+      "url": "{{ _.base_url }}/inscricoes",
+      "description": "Esperado: 400/409/422. Capacidade máxima atingida.",
+      "metaSortKey": -1600,
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"participante_id\": \"{{ _.participante2_id }}\",\n  \"evento_id\": \"{{ _.evento_lotado_id }}\"\n}"
+      }
+    },
+    {
+      "_id": "req_e_disp_lotado",
+      "_type": "request",
+      "parentId": "fld_erros",
+      "name": "2.9f Evento lotado não aparece nos disponíveis",
+      "method": "GET",
+      "url": "{{ _.base_url }}/eventos/disponiveis",
+      "description": "Esperado: 200. O evento 3 NÃO deve estar na lista (sem vagas).",
+      "metaSortKey": -1500
+    },
+    {
+      "_id": "fld_cancel",
+      "_type": "request_group",
+      "parentId": "wrk_educonnect",
+      "name": "3. Cancelamento",
+      "description": "Rodar depois da pasta 2.",
+      "metaSortKey": -1000
+    },
+    {
+      "_id": "req_c_cancelar",
+      "_type": "request",
+      "parentId": "fld_cancel",
+      "name": "3.1 Cancelar Inscrição",
+      "method": "PATCH",
+      "url": "{{ _.base_url }}/inscricoes/{{ _.inscricao_id }}/cancelar",
+      "description": "Esperado: 200. Inscrição 1 passa a cancelada e a vaga é liberada.",
+      "metaSortKey": -900
+    },
+    {
+      "_id": "req_c_cancelar_2x",
+      "_type": "request",
+      "parentId": "fld_cancel",
+      "name": "3.2 Cancelar inscrição já cancelada",
+      "method": "PATCH",
+      "url": "{{ _.base_url }}/inscricoes/{{ _.inscricao_id }}/cancelar",
+      "description": "Esperado: 400/409. Não pode cancelar duas vezes.",
+      "metaSortKey": -800
+    },
+    {
+      "_id": "req_c_inexist",
+      "_type": "request",
+      "parentId": "fld_cancel",
+      "name": "3.3 Cancelar inscrição inexistente",
+      "method": "PATCH",
+      "url": "{{ _.base_url }}/inscricoes/9999/cancelar",
+      "description": "Esperado: 404.",
+      "metaSortKey": -700
+    },
+    {
+      "_id": "req_c_conferir",
+      "_type": "request",
+      "parentId": "fld_cancel",
+      "name": "3.4 Conferir inscrições do participante após cancelamento",
+      "method": "GET",
+      "url": "{{ _.base_url }}/participantes/{{ _.participante_id }}/inscricoes",
+      "description": "Esperado: 200. A inscrição 1 deve aparecer com status cancelada.",
+      "metaSortKey": -600
+    },
+    {
+      "_id": "fld_consultas",
+      "_type": "request_group",
+      "parentId": "wrk_educonnect",
+      "name": "4. Consultas Auxiliares",
+      "description": "Úteis para conferir o estado do banco na demonstração. Dependem de a API expor essas rotas.",
+      "metaSortKey": -500
+    },
+    {
+      "_id": "req_q_part",
+      "_type": "request",
+      "parentId": "fld_consultas",
+      "name": "4.1 Listar Participantes",
+      "method": "GET",
+      "url": "{{ _.base_url }}/participantes",
+      "description": "Esperado: 200.",
+      "metaSortKey": -400
+    },
+    {
+      "_id": "req_q_evt",
+      "_type": "request",
+      "parentId": "fld_consultas",
+      "name": "4.2 Listar Eventos",
+      "method": "GET",
+      "url": "{{ _.base_url }}/eventos",
+      "description": "Esperado: 200.",
+      "metaSortKey": -300
+    },
+    {
+      "_id": "req_q_evt_id",
+      "_type": "request",
+      "parentId": "fld_consultas",
+      "name": "4.3 Buscar Evento por ID",
+      "method": "GET",
+      "url": "{{ _.base_url }}/eventos/{{ _.evento_id }}",
+      "description": "Esperado: 200.",
+      "metaSortKey": -200
+    },
+    {
+      "_id": "req_q_part_id",
+      "_type": "request",
+      "parentId": "fld_consultas",
+      "name": "4.4 Buscar Participante por ID",
+      "method": "GET",
+      "url": "{{ _.base_url }}/participantes/{{ _.participante_id }}",
+      "description": "Esperado: 200.",
+      "metaSortKey": -100
+    }
+  ]
+}
