@@ -1,55 +1,122 @@
 <#
 .SYNOPSIS
-    EDUCONNECT API — TEST LAB (Versão com Validação de CPF Real e Email Válido)
+    EDUCONNECT API — TEST LAB (versão revisada e completa)
 .DESCRIPTION
-    Suíte de testes de estresse, integridade referencial, concorrência e relatórios.
+    Testes de disponibilidade, referências inexistentes, capacidade concorrente,
+    duplicidade, validação de payload e relatório de eventos lotados.
+    Compatível com Windows PowerShell 5.1 e PowerShell 7+.
+.NOTES
+    Os testes criam registros permanentes na API. Execute preferencialmente
+    em ambiente de desenvolvimento/homologação, nunca em produção.
 #>
 
 param(
     [string]$BaseUrl = "http://127.0.0.1:8000",
-    [int]$Carga = 15,
-    [int]$Capacidade = 5
+    [ValidateRange(1, 500)][int]$Carga = 15,
+    [ValidateRange(1, 500)][int]$Capacidade = 5
 )
 
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = "Stop"
 
-# ==========================================
-# 1. CONFIGURAÇÕES INICIAIS
-# ==========================================
+# ---------------------------------------------------------------------------
+# 1. CONFIGURAÇÃO
+# ---------------------------------------------------------------------------
+$BaseUrl = $BaseUrl.TrimEnd("/")
 $Prefixo = "LAB_EDUCONNECT"
 $Timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 $Inicio = Get-Date
-$PastaRelatorios = Join-Path $PSScriptRoot "relatorios-testes"
+$RootPath = if ([string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+    (Get-Location).Path
+} else {
+    $PSScriptRoot
+}
+$PastaRelatorios = Join-Path $RootPath "relatorios-testes"
 
-if (!(Test-Path $PastaRelatorios)) {
-    New-Item -ItemType Directory -Path $PastaRelatorios | Out-Null
+if (-not (Test-Path $PastaRelatorios)) {
+    New-Item -ItemType Directory -Path $PastaRelatorios -Force | Out-Null
 }
 
 $Resultados = [System.Collections.Generic.List[object]]::new()
+$AuditoriaHttp = [System.Collections.Generic.List[object]]::new()
 $script:TotalFalhas = 0
 $script:TotalAprovados = 0
 
-# ==========================================
-# 2. FUNÇÕES AUXILIARES E GERADOR DE CPF
-# ==========================================
+# ---------------------------------------------------------------------------
+# 2. FUNÇÕES AUXILIARES
+# ---------------------------------------------------------------------------
+function Registrar-Teste {
+    param(
+        [Parameter(Mandatory)][string]$Nome,
+        [Parameter(Mandatory)][bool]$Aprovado,
+        [string]$Detalhe = "",
+        [long]$TempoMs = 0
+    )
+
+    $StatusTeste = if ($Aprovado) { "APROVADO" } else { "REPROVADO" }
+
+    if ($Aprovado) {
+        $script:TotalAprovados++
+        Write-Host "[PASS] $Nome - $Detalhe ($TempoMs ms)" -ForegroundColor Green
+    } else {
+        $script:TotalFalhas++
+        Write-Host "[FAIL] $Nome - $Detalhe ($TempoMs ms)" -ForegroundColor Red
+    }
+
+    $script:Resultados.Add([PSCustomObject]@{
+        Teste     = $Nome
+        Resultado = $StatusTeste
+        Detalhe   = $Detalhe
+        TempoMs   = $TempoMs
+        Data      = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    })
+}
+
+function Registrar-Http {
+    param(
+        [string]$Metodo,
+        [string]$Rota,
+        [int]$Status,
+        [long]$TempoMs,
+        [string]$Detalhe = ""
+    )
+
+    $script:AuditoriaHttp.Add([PSCustomObject]@{
+        Metodo  = $Metodo
+        Rota    = $Rota
+        Status  = $Status
+        TempoMs = $TempoMs
+        Detalhe = $Detalhe
+        Data    = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    })
+}
+
+function Converter-RespostaJson {
+    param([string]$Conteudo)
+    if ([string]::IsNullOrWhiteSpace($Conteudo)) { return $null }
+    try {
+        return $Conteudo | ConvertFrom-Json
+    } catch {
+        return $Conteudo
+    }
+}
+
 function Gerar-CpfValido {
     param([int]$Indice)
     
-    # Gera 9 dígitos garantindo unicidade por execução e por participante
-    $RandomPrefix = (Get-Random -Minimum 1000 -Maximum 9999).ToString()
-    $TimeBase = ([string]($script:Timestamp % 10000)).PadLeft(4, "0")
-    $IndiceStr = $Indice.ToString("D1")
+    $RandomPrefix = (Get-Random -Minimum 100000 -Maximum 999999).ToString()
+    $IndiceStr = $Indice.ToString("D3")
+    $Semente = "$RandomPrefix$IndiceStr"
     
-    $Semente = "$RandomPrefix$TimeBase$IndiceStr".Substring(0, 9)
     $Digitos = $Semente.ToCharArray() | ForEach-Object { [int]::Parse($_) }
     
-    # Cálculo do 1º Dígito Verificador (D1)
+    # D1 (1º Dígito Verificador)
     $Suma1 = 0
     for ($i = 0; $i -lt 9; $i++) { $Suma1 += $Digitos[$i] * (10 - $i) }
     $Resto1 = $Suma1 % 11
     $D1 = if ($Resto1 -lt 2) { 0 } else { 11 - $Resto1 }
     
-    # Cálculo do 2º Dígito Verificador (D2)
+    # D2 (2º Dígito Verificador)
     $Suma2 = 0
     for ($i = 0; $i -lt 9; $i++) { $Suma2 += $Digitos[$i] * (11 - $i) }
     $Suma2 += $D1 * 2
@@ -91,12 +158,9 @@ function Invoke-Api {
         $Reader.Close()
         $HttpResponse.Close()
 
-        $Dados = $null
-        if ($Conteudo) {
-            try { $Dados = $Conteudo | ConvertFrom-Json } catch { $Dados = $Conteudo }
-        }
-
         $Relogio.Stop()
+        $Dados = Converter-RespostaJson -Conteudo $Conteudo
+        Registrar-Http -Metodo $Metodo -Rota $Rota -Status $Codigo -TempoMs $Relogio.ElapsedMilliseconds -Detalhe "OK"
 
         return @{
             Status  = $Codigo
@@ -111,7 +175,7 @@ function Invoke-Api {
         $Codigo = 0
         $ConteudoErro = $_.Exception.Message
 
-        if ($_.Exception.Response) {
+        if ($null -ne $_.Exception.Response) {
             $WebResponse = $_.Exception.Response
             $Codigo = [int]$WebResponse.StatusCode
             try {
@@ -121,10 +185,8 @@ function Invoke-Api {
             } catch {}
         }
 
-        $DadosErro = $null
-        if ($ConteudoErro) {
-            try { $DadosErro = $ConteudoErro | ConvertFrom-Json } catch { $DadosErro = $ConteudoErro }
-        }
+        $DadosErro = Converter-RespostaJson -Conteudo $ConteudoErro
+        Registrar-Http -Metodo $Metodo -Rota $Rota -Status $Codigo -TempoMs $Relogio.ElapsedMilliseconds -Detalhe $ConteudoErro
 
         return @{
             Status  = $Codigo
@@ -136,6 +198,7 @@ function Invoke-Api {
     }
     catch {
         $Relogio.Stop()
+        Registrar-Http -Metodo $Metodo -Rota $Rota -Status 0 -TempoMs $Relogio.ElapsedMilliseconds -Detalhe $_.Exception.Message
         return @{
             Status  = 0
             Sucesso = $false
@@ -144,33 +207,6 @@ function Invoke-Api {
             TempoMs = $Relogio.ElapsedMilliseconds
         }
     }
-}
-
-function Registrar-Teste {
-    param(
-        [string]$Nome,
-        [bool]$Aprovado,
-        [string]$Detalhe,
-        [long]$TempoMs = 0
-    )
-
-    $Status = if ($Aprovado) { "APROVADO" } else { "REPROVADO" }
-
-    if ($Aprovado) {
-        $script:TotalAprovados++
-        Write-Host "[PASS] $Nome - $Detalhe ($TempoMs ms)" -ForegroundColor Green
-    } else {
-        $script:TotalFalhas++
-        Write-Host "[FAIL] $Nome - $Detalhe ($TempoMs ms)" -ForegroundColor Red
-    }
-
-    $script:Resultados.Add([PSCustomObject]@{
-        Teste     = $Nome
-        Resultado = $Status
-        Detalhe   = $Detalhe
-        TempoMs   = $TempoMs
-        Data      = (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
-    })
 }
 
 function Novo-Participante {
@@ -184,32 +220,32 @@ function Novo-Participante {
     }
 }
 
-# ==========================================
-# 3. CABEÇALHO DO TEST LAB
-# ==========================================
+# ---------------------------------------------------------------------------
+# 3. CABEÇALHO
+# ---------------------------------------------------------------------------
 Write-Host ""
 Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "       EDUCONNECT API - TEST LAB" -ForegroundColor Cyan
+Write-Host "       EDUCONNECT API - TEST LAB          " -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
 Write-Host "Servidor Alvo: $BaseUrl"
 Write-Host "Carga Simultânea Planejada: $Carga"
 Write-Host "Capacidade do Evento Controlado: $Capacidade"
 Write-Host ""
 
-# ==========================================
+# ---------------------------------------------------------------------------
 # T00 - DISPONIBILIDADE DA API
-# ==========================================
+# ---------------------------------------------------------------------------
 $Conexao = Invoke-Api -Metodo GET -Rota "/eventos"
 Registrar-Teste -Nome "T00 - Disponibilidade da API" -Aprovado $Conexao.Sucesso -Detalhe "HTTP $($Conexao.Status)" -TempoMs $Conexao.TempoMs
 
-if (!$Conexao.Sucesso) {
+if (-not $Conexao.Sucesso) {
     Write-Host "API indisponível no endpoint $BaseUrl. Testes interrompidos." -ForegroundColor Red
     exit 1
 }
 
-# ==========================================
+# ---------------------------------------------------------------------------
 # T01 - INTEGRIDADE REFERENCIAL (FK CHECK)
-# ==========================================
+# ---------------------------------------------------------------------------
 Write-Host "`n[T01] Testando integridade referencial..." -ForegroundColor Cyan
 $CasosFK = @(
     @{
@@ -228,9 +264,9 @@ foreach ($Caso in $CasosFK) {
     Registrar-Teste -Nome "T01 - FK: $($Caso.Nome)" -Aprovado $Aprovado -Detalhe "HTTP $($Resposta.Status)" -TempoMs $Resposta.TempoMs
 }
 
-# ==========================================
+# ---------------------------------------------------------------------------
 # T02 - CRIAÇÃO DE EVENTO CONTROLADO
-# ==========================================
+# ---------------------------------------------------------------------------
 Write-Host "`n[T02] Criando evento controlado para estresse..." -ForegroundColor Cyan
 $EventoBody = @{
     titulo            = "$Prefixo Evento Concorrencia $Timestamp"
@@ -241,7 +277,7 @@ $EventoBody = @{
 }
 
 $NovoEvento = Invoke-Api -Metodo POST -Rota "/eventos" -Body $EventoBody
-if (!$NovoEvento.Sucesso -or !$NovoEvento.Dados.id) {
+if (-not $NovoEvento.Sucesso -or -not $NovoEvento.Dados.id) {
     Registrar-Teste -Nome "T02 - Criacao de Evento" -Aprovado $false -Detalhe "Falha HTTP $($NovoEvento.Status)"
     exit 1
 }
@@ -252,14 +288,14 @@ Registrar-Teste -Nome "T02 - Criacao de Evento" -Aprovado $true -Detalhe "Evento
 $Abertura = Invoke-Api -Metodo PATCH -Rota "/eventos/$EventoId/abrir"
 Registrar-Teste -Nome "T02 - Abertura do Evento" -Aprovado $Abertura.Sucesso -Detalhe "HTTP $($Abertura.Status)" -TempoMs $Abertura.TempoMs
 
-if (!$Abertura.Sucesso) {
+if (-not $Abertura.Sucesso) {
     Write-Host "O evento não mudou para ABERTO. Testes interrompidos." -ForegroundColor Red
     exit 1
 }
 
-# ==========================================
+# ---------------------------------------------------------------------------
 # T03 - CRIAÇÃO DE PARTICIPANTES PARA A CARGA
-# ==========================================
+# ---------------------------------------------------------------------------
 Write-Host "`n[T03] Cadastrando $Carga participantes únicos..." -ForegroundColor Cyan
 $Participantes = @()
 for ($i = 1; $i -le $Carga; $i++) {
@@ -280,14 +316,14 @@ for ($i = 1; $i -le $Carga; $i++) {
 $PreparoSucesso = ($Participantes.Count -eq $Carga)
 Registrar-Teste -Nome "T03 - Participantes Preparados" -Aprovado $PreparoSucesso -Detalhe "$($Participantes.Count) de $Carga criados"
 
-if (!$PreparoSucesso) {
+if (-not $PreparoSucesso) {
     Write-Host "Carga de participantes incompleta. Testes interrompidos." -ForegroundColor Red
     exit 1
 }
 
-# ==========================================
+# ---------------------------------------------------------------------------
 # T04 - CONCORRÊNCIA E RACE CONDITION
-# ==========================================
+# ---------------------------------------------------------------------------
 Write-Host "`n[T04] Executando $Carga inscrições SIMULTÂNEAS via Jobs..." -ForegroundColor Cyan
 $RelogioConcorrencia = [System.Diagnostics.Stopwatch]::StartNew()
 $Jobs = @()
@@ -316,7 +352,7 @@ foreach ($Participante in $Participantes) {
             [PSCustomObject]@{ Status = $Code; Erro = $null }
         } catch [System.Net.WebException] {
             $Code = 0
-            if ($_.Exception.Response) { $Code = [int]$_.Exception.Response.StatusCode }
+            if ($null -ne $_.Exception.Response) { $Code = [int]$_.Exception.Response.StatusCode }
             [PSCustomObject]@{ Status = $Code; Erro = $_.Exception.Message }
         } catch {
             [PSCustomObject]@{ Status = 0; Erro = $_.Exception.Message }
@@ -339,9 +375,9 @@ $ResultadoConcorrencia = ($Confirmadas -eq $Capacidade -and $Rejeitadas -eq ($Ca
 Registrar-Teste -Nome "T04 - Lock Pessimista & Capacidade" -Aprovado $ResultadoConcorrencia -Detalhe "Aprovadas: $Confirmadas | Rejeitadas: $Rejeitadas | Erros 5xx/0: $ErrosServidor" -TempoMs $RelogioConcorrencia.ElapsedMilliseconds
 Registrar-Teste -Nome "T04 - Bloqueio Absoluto de Overbooking" -Aprovado $CapacidadeRespeitada -Detalhe "Vagas Max: $Capacidade | Confirmadas: $Confirmadas"
 
-# ==========================================
+# ---------------------------------------------------------------------------
 # T05 - DUPLICIDADE DE INSCRIÇÃO
-# ==========================================
+# ---------------------------------------------------------------------------
 Write-Host "`n[T05] Testando restrição de duplicidade..." -ForegroundColor Cyan
 $EventoDup = Invoke-Api -Metodo POST -Rota "/eventos" -Body @{
     titulo            = "$Prefixo Evento Duplicidade $Timestamp"
@@ -360,23 +396,23 @@ if ($EventoDup.Sucesso -and $EventoDup.Dados.id) {
     $Primeira = Invoke-Api -Metodo POST -Rota "/inscricoes" -Body $BodyDup
     $Segunda = Invoke-Api -Metodo POST -Rota "/inscricoes" -Body $BodyDup
 
-    $DuplicidadeBloqueada = ($Primeira.Sucesso -and !$Segunda.Sucesso -and $Segunda.Status -ge 400 -and $Segunda.Status -lt 500)
+    $DuplicidadeBloqueada = ($Primeira.Sucesso -and -not $Segunda.Sucesso -and $Segunda.Status -ge 400 -and $Segunda.Status -lt 500)
     Registrar-Teste -Nome "T05 - Inscrição Duplicada Rejeitada" -Aprovado $DuplicidadeBloqueada -Detalhe "1ª Req: HTTP $($Primeira.Status) | 2ª Req: HTTP $($Segunda.Status)" -TempoMs $Segunda.TempoMs
 } else {
     Registrar-Teste -Nome "T05 - Inscrição Duplicada Rejeitada" -Aprovado $false -Detalhe "Falha ao criar evento auxiliar de duplicidade"
 }
 
-# ==========================================
-# T06 - VALIDAÇÃO DE ENTRADAS (PAYLOADS INVALIDOS)
-# ==========================================
+# ---------------------------------------------------------------------------
+# T06 - VALIDAÇÃO DE ENTRADAS (PAYLOADS INVÁLIDOS)
+# ---------------------------------------------------------------------------
 Write-Host "`n[T06] Testando validação de campos obrigatórios..." -ForegroundColor Cyan
 $Invalido = Invoke-Api -Metodo POST -Rota "/eventos" -Body @{ descricao = "Evento sem titulo e datas" }
-$DadosRejeitados = (!$Invalido.Sucesso -and $Invalido.Status -ge 400 -and $Invalido.Status -lt 500)
+$DadosRejeitados = (-not $Invalido.Sucesso -and $Invalido.Status -ge 400 -and $Invalido.Status -lt 500)
 Registrar-Teste -Nome "T06 - Rejeição de Payload Inválido" -Aprovado $DadosRejeitados -Detalhe "HTTP $($Invalido.Status)" -TempoMs $Invalido.TempoMs
 
-# ==========================================
+# ---------------------------------------------------------------------------
 # T07 - AUDITORIA DE RELATÓRIO DE EVENTOS LOTADOS
-# ==========================================
+# ---------------------------------------------------------------------------
 Write-Host "`n[T07] Conferindo consistência do relatório..." -ForegroundColor Cyan
 $Relatorio = Invoke-Api -Metodo GET -Rota "/relatorios/eventos-lotados"
 $EventoRelatorio = $null
@@ -388,16 +424,16 @@ if ($Relatorio.Sucesso -and $null -ne $Relatorio.Dados) {
 $RelatorioCorreto = ($null -ne $EventoRelatorio -and [int]$EventoRelatorio.inscritos_confirmados -eq $Capacidade)
 Registrar-Teste -Nome "T07 - Consistência do Relatório de Lotados" -Aprovado $RelatorioCorreto -Detalhe "Capacidade: $Capacidade | Relatório Registrou: $($EventoRelatorio.inscritos_confirmados)" -TempoMs $Relatorio.TempoMs
 
-# ==========================================
+# ---------------------------------------------------------------------------
 # T08 - ESTABILIDADE GERAL DA APLICAÇÃO
-# ==========================================
+# ---------------------------------------------------------------------------
 Write-Host "`n[T08] Verificando ausência de erros 5xx de servidor..." -ForegroundColor Cyan
 $Erros5xxCount = @($Resultados | Where-Object { $_.Detalhe -match "HTTP 5\d\d" }).Count + $ErrosServidor
 Registrar-Teste -Nome "T08 - Ausência de Crash/Erros 500" -Aprovado ($Erros5xxCount -eq 0) -Detalhe "Total de Erros de Servidor (5xx/0): $Erros5xxCount"
 
-# ==========================================
-# 9. CONSOLIDAÇÃO DOS DADOS
-# ==========================================
+# ---------------------------------------------------------------------------
+# 4. CONSOLIDAÇÃO DOS DADOS E EVIDÊNCIAS
+# ---------------------------------------------------------------------------
 $Fim = Get-Date
 $Duracao = [math]::Round(($Fim - $Inicio).TotalSeconds, 2)
 $Percentual = if ($Resultados.Count -gt 0) { [math]::Round(($script:TotalAprovados / $Resultados.Count) * 100, 2) } else { 0 }
@@ -421,9 +457,6 @@ $Resumo = [PSCustomObject]@{
     ResultadoFinal        = $StatusFinal
 }
 
-# ==========================================
-# 10. GERAÇÃO DOS ARQUIVOS DE EVIDÊNCIA
-# ==========================================
 $NomeArquivo = "EduConnect_$Timestamp"
 
 $Resultados | Export-Csv -Path "$PastaRelatorios\$NomeArquivo.csv" -NoTypeInformation -Encoding UTF8
@@ -498,12 +531,12 @@ $Html = @"
 
 $Html | Set-Content "$PastaRelatorios\$NomeArquivo.html" -Encoding UTF8
 
-# ==========================================
-# 11. EXIBIÇÃO DO RESUMO FINAL
-# ==========================================
+# ---------------------------------------------------------------------------
+# 5. RESUMO FINAL
+# ---------------------------------------------------------------------------
 Write-Host ""
 Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "          RESULTADO FINAL LAB" -ForegroundColor Cyan
+Write-Host "          RESULTADO FINAL LAB             " -ForegroundColor Cyan
 Write-Host "==========================================" -ForegroundColor Cyan
 Write-Host "Total de Testes Executados: $($Resultados.Count)"
 Write-Host "Aprovados: $script:TotalAprovados" -ForegroundColor Green
