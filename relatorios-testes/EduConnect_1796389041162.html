@@ -1,0 +1,135 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>EduConnect API - RelatÃ³rio de Auditoria</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; background-color: #f4f7f6; color: #333; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); margin-bottom: 25px; }
+        h1 { color: #17365d; margin-top: 0; }
+        h2 { color: #2c3e50; border-bottom: 2px solid #17365d; padding-bottom: 8px; }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .metric { background: #eef2f5; padding: 15px; border-radius: 6px; text-align: center; }
+        .metric-title { font-size: 12px; color: #666; text-transform: uppercase; }
+        .metric-value { font-size: 22px; font-weight: bold; color: #17365d; }
+        table { border-collapse: collapse; width: 100%; margin-top: 15px; background: white; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #17365d; color: white; }
+        tr:hover { background-color: #f5f5f5; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>EDUCONNECT API â€” RELATÃ“RIO DE AUDITORIA E TESTES</h1>
+        <p><strong>Projeto:</strong> EduConnect (FastAPI + MySQL 8.0) | <strong>Data da ExecuÃ§Ã£o:</strong> 04/12/2026 09:57:21</p>
+        
+        <div class="grid">
+            <div class="metric"><div class="metric-title">Resultado Final</div><div class="metric-value">APROVADO</div></div>
+            <div class="metric"><div class="metric-title">Aproveitamento</div><div class="metric-value">100%</div></div>
+            <div class="metric"><div class="metric-title">DuraÃ§Ã£o Total</div><div class="metric-value">33.78s</div></div>
+            <div class="metric"><div class="metric-title">Carga Concorrente</div><div class="metric-value">15 / 5</div></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Detalhamento das EvidÃªncias de Teste</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Caso de Teste</th>
+                    <th>Resultado</th>
+                    <th>Detalhe TÃ©cnico</th>
+                    <th>Tempo de Resposta</th>
+                    <th>Timestamp</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+        <td>T00 - Disponibilidade da API</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>HTTP 200</td>
+        <td>427 ms</td>
+        <td>2026-12-04 09:57:21</td>
+     </tr>
+<tr>
+        <td>T01 - FK: Participante Inexistente</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>HTTP 404</td>
+        <td>77 ms</td>
+        <td>2026-12-04 09:57:21</td>
+     </tr>
+<tr>
+        <td>T01 - FK: Evento Inexistente</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>HTTP 404</td>
+        <td>9 ms</td>
+        <td>2026-12-04 09:57:21</td>
+     </tr>
+<tr>
+        <td>T02 - Criacao de Evento</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>Evento ID 23 Criado</td>
+        <td>30 ms</td>
+        <td>2026-12-04 09:57:21</td>
+     </tr>
+<tr>
+        <td>T02 - Abertura do Evento</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>HTTP 200</td>
+        <td>16 ms</td>
+        <td>2026-12-04 09:57:21</td>
+     </tr>
+<tr>
+        <td>T03 - Participantes Preparados</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>15 de 15 criados</td>
+        <td>0 ms</td>
+        <td>2026-12-04 09:57:22</td>
+     </tr>
+<tr>
+        <td>T04 - Lock Pessimista & Capacidade</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>Aprovadas: 5 | Rejeitadas: 10 | Erros 5xx/0: 0</td>
+        <td>32501 ms</td>
+        <td>2026-12-04 09:57:54</td>
+     </tr>
+<tr>
+        <td>T04 - Bloqueio Absoluto de Overbooking</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>Vagas Max: 5 | Confirmadas: 5</td>
+        <td>0 ms</td>
+        <td>2026-12-04 09:57:54</td>
+     </tr>
+<tr>
+        <td>T05 - InscriÃ§Ã£o Duplicada Rejeitada</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>1Âª Req: HTTP 201 | 2Âª Req: HTTP 400</td>
+        <td>12 ms</td>
+        <td>2026-12-04 09:57:54</td>
+     </tr>
+<tr>
+        <td>T06 - RejeiÃ§Ã£o de Payload InvÃ¡lido</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>HTTP 422</td>
+        <td>9 ms</td>
+        <td>2026-12-04 09:57:54</td>
+     </tr>
+<tr>
+        <td>T07 - ConsistÃªncia do RelatÃ³rio de Lotados</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>Capacidade: 5 | RelatÃ³rio Registrou: 5</td>
+        <td>19 ms</td>
+        <td>2026-12-04 09:57:54</td>
+     </tr>
+<tr>
+        <td>T08 - AusÃªncia de Crash/Erros 500</td>
+        <td style='background-color: #d4edda; color: #155724; font-weight: bold;'>APROVADO</td>
+        <td>Total de Erros de Servidor (5xx/0): 0</td>
+        <td>0 ms</td>
+        <td>2026-12-04 09:57:54</td>
+     </tr>
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>
