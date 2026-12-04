@@ -1,0 +1,17 @@
+﻿{
+    "Projeto":  "EduConnect API",
+    "Banco":  "MySQL 8.0",
+    "Framework":  "FastAPI",
+    "DataExecucao":  "2026-12-04 10:38:29",
+    "DuracaoSegundos":  32.77,
+    "TotalTestes":  12,
+    "Aprovados":  12,
+    "Reprovados":  0,
+    "PercentualAprovacao":  100,
+    "CargaSimultanea":  15,
+    "CapacidadeEvento":  5,
+    "InscricoesConfirmadas":  5,
+    "InscricoesRejeitadas":  10,
+    "ErrosServidor":  0,
+    "ResultadoFinal":  "APROVADO"
+}
